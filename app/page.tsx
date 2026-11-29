@@ -72,7 +72,7 @@ function Pie3D({ data }: { data: [string, number][] }) {
         {data.slice(0, 6).map(([k, v], i) => (
           <div key={k} className="leg"><i style={{ background: COLORS[i % 8] }} />{k} <b>{v}</b> <small className="muted">({Math.round((v / total) * 100)}%)</small></div>
         ))}
-        {!data.length && <p className="muted">Data illa</p>}
+        {!data.length && <p className="muted">No data available</p>}
       </div>
     </div>
   );
@@ -80,7 +80,7 @@ function Pie3D({ data }: { data: [string, number][] }) {
 
 function Cols3D({ data }: { data: [string, number][] }) {
   const max = Math.max(1, ...data.map((d) => d[1]));
-  if (!data.length) return <p className="muted">Data illa</p>;
+  if (!data.length) return <p className="muted">No data available</p>;
   return (
     <div className="cols3d">
       {data.slice(0, 6).map(([k, v], i) => (
@@ -127,14 +127,14 @@ export default function Home() {
   const login = async () => { const { error } = await supabase.auth.signInWithPassword({ email, password }); if (error) setMsg(error.message); };
 
   const save = async () => {
-    if (!form || !form.name.trim()) return setMsg("Name venum");
-    if (form.pincode && !/^\d{6}$/.test(form.pincode.trim())) return setMsg("Pincode 6 digits irukkanum");
+    if (!form || !form.name.trim()) return setMsg("Name is required");
+    if (form.pincode && !/^\d{6}$/.test(form.pincode.trim())) return setMsg("Pincode must be 6 digits");
     const payload: any = Object.fromEntries(FIELDS.map((k) => [k, ((form[k] as string) || "").trim() || null]));
     const { error } = form.id ? await supabase.from("contacts").update(payload).eq("id", form.id) : await supabase.from("contacts").insert(payload);
     if (error) return setMsg(error.message);
     setForm(null); setMsg(""); load();
   };
-  const remove = async (id?: string) => { if (id && confirm("Delete pannanuma?")) { await supabase.from("contacts").delete().eq("id", id); load(); } };
+  const remove = async (id?: string) => { if (id && confirm("Delete this contact?")) { await supabase.from("contacts").delete().eq("id", id); load(); } };
 
   const importCsv = async (file: File) => {
     const t = parseCsv(await file.text()); const head = t[0].map((h) => h.trim().toLowerCase());
@@ -146,7 +146,7 @@ export default function Home() {
       const { error } = await supabase.from("contacts").insert(data.slice(i, i + 500));
       if (error) return setMsg("Error: " + error.message);
     }
-    setMsg(`✅ ${data.length} contacts import aachu`); load();
+    setMsg(`✅ ${data.length} contacts imported`); load();
   };
   const download = (name: string, text: string) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; a.click(); };
   const template = () => download("contacts-template.csv", `${FIELDS.join(",")}\nRamesh Iyer,"12 Gandhi St, RS Puram",Male,Tamil Nadu,Coimbatore,641002,9876543210,Instagram,ramesh@mail.com\n`);
@@ -214,7 +214,7 @@ export default function Home() {
       <main>
         <div className="printHead"><Logo size={48} /><div><h2 style={{ margin: 0 }}>Agrahara CRM – Summary Report</h2><p style={{ margin: 0, fontSize: 13 }}>Period: {rangeLabel} · Total: {scoped.length} contacts · Generated: {new Date().toLocaleString()}</p></div></div>
         <div className="top"><div><h2>{nav.find((n) => n[0] === view)![2]}</h2>
-          <p className="muted" style={{ margin: 0 }}>{view === "dash" ? "Un community oru paarvai la" : view === "contacts" ? `${filtered.length} contacts` : view === "invoices" ? "Customer purchase history" : "Data upload & download"}</p></div>
+          <p className="muted" style={{ margin: 0 }}>{view === "dash" ? "Community overview" : view === "contacts" ? `${filtered.length} contacts` : view === "invoices" ? "Customer purchase history" : "Data upload & download"}</p></div>
           <div className="topbtns noprint">
             <button className="btn ghost" onClick={toggleTheme}>{theme === "dark" ? "☀️ Light" : "🌙 Dark"}</button>
             {view === "dash" && <button className="btn ghost" onClick={() => window.print()}>🖨️ Report (PDF)</button>}
@@ -237,10 +237,10 @@ export default function Home() {
             <div className="card wide"><h4>🏙️ Top Cities</h4><Cols3D data={s.cities} /></div>
             <div className="card"><h4>📮 Top Pincodes</h4>
               {s.pins.slice(0, 7).map(([k, v]) => <div key={k} className="brow"><span>{k}</span><div className="track"><div style={{ width: `${(v / pinMax) * 100}%` }} /></div><b>{v}</b></div>)}
-              {!s.pins.length && <p className="muted">Data illa</p>}</div>
+              {!s.pins.length && <p className="muted">No data available</p>}</div>
             <div className="card"><h4>🆕 Recently Added</h4>
               {scoped.slice(0, 6).map((r) => <div key={r.id} className="recent"><b>{r.name}</b><span className="muted">{[r.city, r.state].filter(Boolean).join(", ") || "-"}</span></div>)}
-              {!scoped.length && <p className="muted">Indha period la contacts illa</p>}</div>
+              {!scoped.length && <p className="muted">No contacts in this period</p>}</div>
           </div></>}
 
         {view === "contacts" && <div className="card">
@@ -265,10 +265,10 @@ export default function Home() {
         </div>}
 
         {view === "import" && <div className="grid">
-          <div className="card"><h4>⬆️ Import CSV</h4><p className="muted">Columns: {FIELDS.join(", ")}. Upload panna dashboard auto update aagum.</p>
+          <div className="card"><h4>⬆️ Import CSV</h4><p className="muted">Columns: {FIELDS.join(", ")}. The dashboard updates automatically after upload.</p>
             <label className="btn">Choose CSV file<input type="file" accept=".csv" hidden onChange={(e) => e.target.files && importCsv(e.target.files[0])} /></label>{" "}
             <button className="btn alt" onClick={template}>Download template</button></div>
-          <div className="card"><h4>⬇️ Export</h4><p className="muted">Filter pannirukkura contacts ah download pannu ({filtered.length}).</p><button className="btn alt" onClick={exportCsv}>Export CSV</button></div>
+          <div className="card"><h4>⬇️ Export</h4><p className="muted">Download the currently filtered contacts ({filtered.length}).</p><button className="btn alt" onClick={exportCsv}>Export CSV</button></div>
         </div>}
         {view === "invoices" && <Invoices />}
       </main>
