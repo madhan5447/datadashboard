@@ -98,7 +98,7 @@ export default function Home() {
   const [rows, setRows] = useState<C[]>([]);
   const [view, setView] = useState<"dash" | "contacts" | "import">("dash");
   const [form, setForm] = useState<C | null>(null);
-  const [q, setQ] = useState(""); const [fState, setFState] = useState(""); const [fGender, setFGender] = useState(""); const [fSrc, setFSrc] = useState("");
+  const [q, setQ] = useState(""); const [fState, setFState] = useState(""); const [fGender, setFGender] = useState(""); const [fSrc, setFSrc] = useState(""); const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState("");
   const [page, setPage] = useState(1); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -156,8 +156,10 @@ export default function Home() {
 
   const filtered = rows.filter((r) => {
     const txt = FIELDS.map((k) => (r as any)[k]).join(" ").toLowerCase();
-    return txt.includes(q.toLowerCase()) && (!fState || norm(r.state) === fState) && (!fGender || norm(r.gender) === fGender) && (!fSrc || norm(r.source) === fSrc);
+    return txt.includes(q.toLowerCase()) && (!fState || norm(r.state) === fState) && (!fGender || norm(r.gender) === fGender) && (!fSrc || norm(r.source) === fSrc) && (!fCity || norm(r.city) === fCity) && (!fPin || (r.pincode || "").trim().startsWith(fPin.trim()));
   });
+  const cityOpts = count(rows.filter((r) => !fState || norm(r.state) === fState).map((r) => norm(r.city))).map((x) => x[0]);
+  const clearAll = () => { setQ(""); setFState(""); setFGender(""); setFSrc(""); setFCity(""); setFPin(""); setPage(1); };
   const pages = Math.max(1, Math.ceil(filtered.length / PER));
   const shown = filtered.slice((page - 1) * PER, page * PER);
   const pinMax = Math.max(1, ...s.pins.map((p) => p[1]));
@@ -216,9 +218,12 @@ export default function Home() {
         {view === "contacts" && <div className="card">
           <div className="filters">
             <input placeholder="🔍 Search..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-            {sel(fState, setFState, "All states", s.states.map((x) => x[0]))}
+            {sel(fState, (v) => { setFState(v); setFCity(""); }, "All states", s.states.map((x) => x[0]))}
             {sel(fGender, setFGender, "All genders", s.genders.map((x) => x[0]))}
+            {sel(fCity, setFCity, "All cities", cityOpts)}
+            <input placeholder="📮 Pincode" maxLength={6} value={fPin} onChange={(e) => { setFPin(e.target.value.replace(/\D/g, "")); setPage(1); }} />
             {sel(fSrc, setFSrc, "All sources", s.sources.map((x) => x[0]))}
+            <button className="btn alt" onClick={clearAll}>✖ Clear</button>
           </div>
           <div style={{ overflowX: "auto" }}><table><thead><tr>{["Name", "Phone", "Email", "Gender", "City", "State", "Pincode", "Source", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>{shown.map((r) => <tr key={r.id}>
@@ -302,7 +307,7 @@ main{flex:1;padding:28px 30px;min-width:0;max-width:1300px}
 .muted{color:var(--mut);font-size:13px}
 input,select{padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;width:100%;background:var(--card);color:var(--ink);font-family:inherit}
 input:focus,select:focus{outline:2px solid var(--gold);border-color:transparent}
-.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.filters input:first-child{grid-column:span 2}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.07em;padding:10px;background:var(--soft)}
 td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}tr:hover td{background:var(--soft)}
@@ -334,6 +339,6 @@ td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}t
  .app{flex-direction:column-reverse}
  aside{width:100%;height:auto;position:fixed;bottom:0;left:0;flex-direction:row;justify-content:space-around;padding:6px;z-index:5}
  .brand,.me{display:none}.nav{padding:8px 10px;font-size:20px}.nav span{display:none}
- main{padding:18px 14px 90px}.wide{grid-column:auto}.filters{grid-template-columns:1fr 1fr}.top h2{font-size:22px}.om{font-size:60px}
+ main{padding:18px 14px 90px}.wide{grid-column:auto}.filters{grid-template-columns:1fr 1fr}.filters input:first-child{grid-column:span 2}.top h2{font-size:22px}.om{font-size:60px}
 }
 `;
