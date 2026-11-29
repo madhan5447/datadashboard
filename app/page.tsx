@@ -98,7 +98,8 @@ export default function Home() {
   const [rows, setRows] = useState<C[]>([]);
   const [view, setView] = useState<"dash" | "contacts" | "import">("dash");
   const [form, setForm] = useState<C | null>(null);
-  const [q, setQ] = useState(""); const [fState, setFState] = useState(""); const [fGender, setFGender] = useState(""); const [fSrc, setFSrc] = useState(""); const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState("");
+  const [q, setQ] = useState(""); const [fState, setFState] = useState(""); const [fGender, setFGender] = useState(""); const [fSrc, setFSrc] = useState(""); const [range, setRange] = useState("all"); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [theme, setTheme] = useState("light");
+  const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState("");
   const [page, setPage] = useState(1); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -106,6 +107,10 @@ export default function Home() {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => { try { const t = localStorage.getItem("theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); setTheme(t); } catch {} }, []);
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  const toggleTheme = () => { const t = theme === "dark" ? "light" : "dark"; setTheme(t); try { localStorage.setItem("theme", t); } catch {} };
 
   const load = async () => {
     setLoading(true); let all: C[] = [];
@@ -149,12 +154,25 @@ export default function Home() {
     download("contacts.csv", [FIELDS.join(","), ...filtered.map((r: any) => FIELDS.map((k) => esc(r[k])).join(","))].join("\n"));
   };
 
-  const s = useMemo(() => ({
-    genders: count(rows.map((r) => norm(r.gender))), states: count(rows.map((r) => norm(r.state))),
-    cities: count(rows.map((r) => norm(r.city))), pins: count(rows.map((r) => (r.pincode || "").trim())), sources: count(rows.map((r) => norm(r.source))),
-  }), [rows]);
+  const [rf, rt] = useMemo<[Date | null, Date | null]>(() => {
+    const now = new Date(), day = 86400000, t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (range === "today") return [t0, null];
+    if (range === "7") return [new Date(+t0 - 6 * day), null];
+    if (range === "30") return [new Date(+t0 - 29 * day), null];
+    if (range === "month") return [new Date(now.getFullYear(), now.getMonth(), 1), null];
+    if (range === "last") return [new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 1)];
+    if (range === "custom") return [from ? new Date(from + "T00:00") : null, to ? new Date(+new Date(to + "T00:00") + day) : null];
+    return [null, null];
+  }, [range, from, to]);
+  const scoped = useMemo(() => rows.filter((r) => { if (!rf && !rt) return true; const d = new Date(r.created_at || 0); return (!rf || d >= rf) && (!rt || d < rt); }), [rows, rf, rt]);
+  const rangeLabel = ({ all: "All time", today: "Today", "7": "Last 7 days", "30": "Last 30 days", month: "This month", last: "Last month" } as Record<string, string>)[range] || `${from || "…"} to ${to || "…"}`;
 
-  const filtered = rows.filter((r) => {
+  const s = useMemo(() => ({
+    genders: count(scoped.map((r) => norm(r.gender))), states: count(scoped.map((r) => norm(r.state))),
+    cities: count(scoped.map((r) => norm(r.city))), pins: count(scoped.map((r) => (r.pincode || "").trim())), sources: count(scoped.map((r) => norm(r.source))),
+  }), [scoped]);
+
+  const filtered = scoped.filter((r) => {
     const txt = FIELDS.map((k) => (r as any)[k]).join(" ").toLowerCase();
     return txt.includes(q.toLowerCase()) && (!fState || norm(r.state) === fState) && (!fGender || norm(r.gender) === fGender) && (!fSrc || norm(r.source) === fSrc) && (!fCity || norm(r.city) === fCity) && (!fPin || (r.pincode || "").trim().startsWith(fPin.trim()));
   });
@@ -180,7 +198,7 @@ export default function Home() {
     </div></>);
 
   const nav = [["dash", "📊", "Dashboard"], ["contacts", "👥", "Contacts"], ["import", "⬆️", "Import / Export"]] as const;
-  const kpis = [["Total Contacts", rows.length, "👥"], ["States", s.states.length, "🗺️"], ["Cities", s.cities.length, "🏙️"], ["Pincodes", s.pins.length, "📮"], ["Platforms", s.sources.length, "📱"]];
+  const kpis = [["Total Contacts", scoped.length, "👥"], ["States", s.states.length, "🗺️"], ["Cities", s.cities.length, "🏙️"], ["Pincodes", s.pins.length, "📮"], ["Platforms", s.sources.length, "📱"]];
   const sel = (v: string, set: (x: string) => void, label: string, opts: string[]) => (
     <select value={v} onChange={(e) => { set(e.target.value); setPage(1); }}><option value="">{label}</option>{opts.map((o) => <option key={o}>{o}</option>)}</select>);
 
@@ -193,11 +211,20 @@ export default function Home() {
         <button className="nav" onClick={() => supabase.auth.signOut()}>🚪 <span>Logout</span></button>
       </aside>
       <main>
+        <div className="printHead"><Logo size={48} /><div><h2 style={{ margin: 0 }}>Agrahara CRM – Summary Report</h2><p style={{ margin: 0, fontSize: 13 }}>Period: {rangeLabel} · Total: {scoped.length} contacts · Generated: {new Date().toLocaleString()}</p></div></div>
         <div className="top"><div><h2>{nav.find((n) => n[0] === view)![2]}</h2>
           <p className="muted" style={{ margin: 0 }}>{view === "dash" ? "Un community oru paarvai la" : view === "contacts" ? `${filtered.length} contacts` : "Data upload & download"}</p></div>
-          <button className="btn" onClick={() => setForm({ ...empty })}>+ Add Contact</button></div>
+          <div className="topbtns noprint">
+            <button className="btn ghost" onClick={toggleTheme}>{theme === "dark" ? "☀️ Light" : "🌙 Dark"}</button>
+            {view === "dash" && <button className="btn ghost" onClick={() => window.print()}>🖨️ Report (PDF)</button>}
+            <button className="btn" onClick={() => setForm({ ...empty })}>+ Add Contact</button></div></div>
         {msg && <p style={{ color: msg.startsWith("✅") ? "green" : "crimson" }}>{msg}</p>}
         {loading && <p className="muted">Loading...</p>}
+        {view !== "import" && <div className="rangebar noprint">📅
+          {[["all", "All time"], ["today", "Today"], ["7", "7 days"], ["30", "30 days"], ["month", "This month"], ["last", "Last month"], ["custom", "Custom"]].map(([k, l]) => (
+            <button key={k} className={range === k ? "pill on" : "pill"} onClick={() => { setRange(k); setPage(1); }}>{l}</button>))}
+          {range === "custom" && <><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /><span className="muted">to</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></>}
+        </div>}
 
         {view === "dash" && <>
           <div className="kpis">{kpis.map(([l, v, i], n) => (
@@ -211,8 +238,8 @@ export default function Home() {
               {s.pins.slice(0, 7).map(([k, v]) => <div key={k} className="brow"><span>{k}</span><div className="track"><div style={{ width: `${(v / pinMax) * 100}%` }} /></div><b>{v}</b></div>)}
               {!s.pins.length && <p className="muted">Data illa</p>}</div>
             <div className="card"><h4>🆕 Recently Added</h4>
-              {rows.slice(0, 6).map((r) => <div key={r.id} className="recent"><b>{r.name}</b><span className="muted">{[r.city, r.state].filter(Boolean).join(", ") || "-"}</span></div>)}
-              {!rows.length && <p className="muted">Contacts import pannu bro</p>}</div>
+              {scoped.slice(0, 6).map((r) => <div key={r.id} className="recent"><b>{r.name}</b><span className="muted">{[r.city, r.state].filter(Boolean).join(", ") || "-"}</span></div>)}
+              {!scoped.length && <p className="muted">Indha period la contacts illa</p>}</div>
           </div></>}
 
         {view === "contacts" && <div className="card">
@@ -266,7 +293,7 @@ export default function Home() {
 
 const css = `
 :root{--bg:#faf5ec;--card:#fff;--ink:#2a1a12;--mut:#8a7a6b;--line:#eee3d3;--pri:#7a1f2b;--gold:#d9a441;--soft:#f6ecdc;--side:#2a0f14}
-@media(prefers-color-scheme:dark){:root{--bg:#140c0a;--card:#211512;--ink:#f3e8da;--mut:#a89888;--line:#3a2a24;--soft:#2e1f1a;--pri:#c0475a}}
+:root[data-theme=dark]{--bg:#140c0a;--card:#211512;--ink:#f3e8da;--mut:#a89888;--line:#3a2a24;--soft:#2e1f1a;--pri:#c0475a}
 *{box-sizing:border-box}body{margin:0;font-family:var(--f-body),system-ui,sans-serif;background:var(--bg);color:var(--ink)}
 h2,h3{font-family:var(--f-head),Georgia,serif}
 .app{display:flex;min-height:100vh}
@@ -319,6 +346,19 @@ td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}t
 .btn:hover{filter:brightness(1.1)}.btn.alt{background:linear-gradient(135deg,#1d3557,#2a4a7a)}
 .modal{position:fixed;inset:0;background:#0008;backdrop-filter:blur(4px);display:grid;place-items:center;padding:12px;z-index:9}
 .form{width:480px;max-height:92vh;overflow:auto;display:grid;gap:10px}.form h3{margin:0 0 4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 13px;border-radius:20px;cursor:pointer;font-size:13px;font-family:inherit}
+.pill.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.rangebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px}.rangebar input{width:auto}
+.topbtns{display:flex;gap:8px;flex-wrap:wrap}.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.printHead{display:none;align-items:center;gap:14px;margin-bottom:16px;border-bottom:2px solid #d9a441;padding-bottom:10px}
+@media print{
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ aside,.noprint,.modal{display:none!important}.printHead{display:flex}
+ .app{display:block}main{padding:0;max-width:none}
+ :root,:root[data-theme=dark]{--bg:#fff;--card:#fff;--ink:#222;--mut:#666;--line:#ddd;--soft:#f6ecdc;--pri:#7a1f2b}
+ .card,.kpi3d{break-inside:avoid}.grid{grid-template-columns:1fr 1fr}.wide{grid-column:span 2}.kpi3d:hover{transform:none}
+ @page{margin:12mm}
+}
 /* login */
 .login{position:relative;overflow:hidden;min-height:100vh;display:grid;place-items:center;perspective:1200px;background:radial-gradient(ellipse at 50% 30%,#6b1a26 0%,#2a0a10 55%,#0f0306 100%)}
 .glow{position:absolute;width:700px;height:700px;border-radius:50%;background:radial-gradient(circle,#f6b73c55,transparent 65%);top:50%;left:50%;margin:-350px;animation:pulse 5s ease-in-out infinite}
