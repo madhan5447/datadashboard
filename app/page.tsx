@@ -100,7 +100,7 @@ export default function Home() {
   const [view, setView] = useState<"dash" | "contacts" | "invoices" | "import">("dash");
   const [form, setForm] = useState<C | null>(null);
   const [q, setQ] = useState(""); const [fState, setFState] = useState(""); const [fGender, setFGender] = useState(""); const [fSrc, setFSrc] = useState(""); const [range, setRange] = useState("all"); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [theme, setTheme] = useState("light");
-  const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState(""); const [fPhone, setFPhone] = useState("");
+  const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState(""); const [fPhone, setFPhone] = useState(""); const [fMiss, setFMiss] = useState("");
   const [page, setPage] = useState(1); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -173,12 +173,14 @@ export default function Home() {
     cities: count(scoped.map((r) => norm(r.city))), pins: count(scoped.map((r) => (r.pincode || "").trim())), sources: count(scoped.map((r) => norm(r.source))),
   }), [scoped]);
 
+  const m = (val: string | null | undefined, f: string) => !f || (f === "__blank" ? !(val || "").trim() : norm(val) === f);
+  const bc = (k: string) => scoped.filter((r) => !(((r as any)[k] as string) || "").trim()).length;
   const filtered = scoped.filter((r) => {
     const txt = FIELDS.map((k) => (r as any)[k]).join(" ").toLowerCase();
-    return txt.includes(q.toLowerCase()) && (!fState || norm(r.state) === fState) && (!fGender || norm(r.gender) === fGender) && (!fSrc || norm(r.source) === fSrc) && (!fCity || norm(r.city) === fCity) && (!fPin || (r.pincode || "").trim().startsWith(fPin.trim())) && (!fPhone || (r.phone || "").replace(/\D/g, "").includes(fPhone));
+    return txt.includes(q.toLowerCase()) && m(r.state, fState) && m(r.gender, fGender) && m(r.source, fSrc) && m(r.city, fCity) && (!fMiss || !(((r as any)[fMiss] as string) || "").trim()) && (!fPin || (r.pincode || "").trim().startsWith(fPin.trim())) && (!fPhone || (r.phone || "").replace(/\D/g, "").includes(fPhone));
   });
-  const cityOpts = count(rows.filter((r) => !fState || norm(r.state) === fState).map((r) => norm(r.city))).map((x) => x[0]);
-  const clearAll = () => { setQ(""); setFState(""); setFGender(""); setFSrc(""); setFCity(""); setFPin(""); setFPhone(""); setPage(1); };
+  const cityOpts = count(rows.filter((r) => m(r.state, fState)).map((r) => norm(r.city))).map((x) => x[0]);
+  const clearAll = () => { setQ(""); setFState(""); setFGender(""); setFSrc(""); setFCity(""); setFPin(""); setFPhone(""); setFMiss(""); setPage(1); };
   const pages = Math.max(1, Math.ceil(filtered.length / PER));
   const shown = filtered.slice((page - 1) * PER, page * PER);
   const pinMax = Math.max(1, ...s.pins.map((p) => p[1]));
@@ -200,8 +202,8 @@ export default function Home() {
 
   const nav = [["dash", "📊", "Dashboard"], ["contacts", "👥", "Contacts"], ["invoices", "🧾", "Invoices"], ["import", "⬆️", "Import / Export"]] as const;
   const kpis = [["Total Contacts", scoped.length, "👥"], ["States", s.states.length, "🗺️"], ["Cities", s.cities.length, "🏙️"], ["Pincodes", s.pins.length, "📮"], ["Platforms", s.sources.length, "📱"]];
-  const sel = (v: string, set: (x: string) => void, label: string, opts: string[]) => (
-    <select value={v} onChange={(e) => { set(e.target.value); setPage(1); }}><option value="">{label}</option>{opts.map((o) => <option key={o}>{o}</option>)}</select>);
+  const sel = (v: string, set: (x: string) => void, label: string, opts: string[], blank = 0) => (
+    <select value={v} onChange={(e) => { set(e.target.value); setPage(1); }}><option value="">{label}</option>{blank > 0 && <option value="__blank">(Blank) · {blank}</option>}{opts.map((o) => <option key={o}>{o}</option>)}</select>);
 
   return (<><style>{css}</style>
     <div className="app">
@@ -246,12 +248,14 @@ export default function Home() {
         {view === "contacts" && <div className="card">
           <div className="filters">
             <input placeholder="🔍 Search..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-            {sel(fState, (v) => { setFState(v); setFCity(""); }, "All states", s.states.map((x) => x[0]))}
-            {sel(fGender, setFGender, "All genders", s.genders.map((x) => x[0]))}
-            {sel(fCity, setFCity, "All cities", cityOpts)}
+            {sel(fState, (v) => { setFState(v); setFCity(""); }, "All states", s.states.map((x) => x[0]), bc("state"))}
+            {sel(fGender, setFGender, "All genders", s.genders.map((x) => x[0]), bc("gender"))}
+            {sel(fCity, setFCity, "All cities", cityOpts, scoped.filter((r) => m(r.state, fState) && !(r.city || "").trim()).length)}
             <input placeholder="📮 Pincode" maxLength={6} value={fPin} onChange={(e) => { setFPin(e.target.value.replace(/\D/g, "")); setPage(1); }} />
             <input placeholder="📞 Phone number" value={fPhone} onChange={(e) => { setFPhone(e.target.value.replace(/\D/g, "")); setPage(1); }} />
-            {sel(fSrc, setFSrc, "All sources", s.sources.map((x) => x[0]))}
+            {sel(fSrc, setFSrc, "All sources", s.sources.map((x) => x[0]), bc("source"))}
+            <select value={fMiss} onChange={(e) => { setFMiss(e.target.value); setPage(1); }}><option value="">Missing info: any</option>
+              {[["phone", "No phone"], ["email", "No email"], ["pincode", "No pincode"], ["address", "No address"]].map(([k, l]) => <option key={k} value={k}>{l} · {bc(k)}</option>)}</select>
             <button className="btn alt" onClick={clearAll}>✖ Clear</button>
           </div>
           <div style={{ overflowX: "auto" }}><table><thead><tr>{["Name", "Phone", "Email", "Gender", "City", "State", "Pincode", "Source", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
