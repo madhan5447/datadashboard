@@ -8,11 +8,12 @@ export const supabase = createClient(
 export type Contact = {
   id?: string;
   name: string;
-  phone: string | null;
-  email: string | null;
+  address: string | null;
+  gender: string | null;
+  state: string | null;
   city: string | null;
-  community: string | null;
-  tags: string | null;
-  notes: string | null;
-  consent: boolean;
+  pincode: string | null;
+  phone: string | null;
+  source: string | null;
+  email: string | null;
 };
