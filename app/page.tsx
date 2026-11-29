@@ -99,7 +99,7 @@ export default function Home() {
   const [view, setView] = useState<"dash" | "contacts" | "import">("dash");
   const [form, setForm] = useState<C | null>(null);
   const [q, setQ] = useState(""); const [fState, setFState] = useState(""); const [fGender, setFGender] = useState(""); const [fSrc, setFSrc] = useState(""); const [range, setRange] = useState("all"); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [theme, setTheme] = useState("light");
-  const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState("");
+  const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState(""); const [fPhone, setFPhone] = useState("");
   const [page, setPage] = useState(1); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -174,10 +174,10 @@ export default function Home() {
 
   const filtered = scoped.filter((r) => {
     const txt = FIELDS.map((k) => (r as any)[k]).join(" ").toLowerCase();
-    return txt.includes(q.toLowerCase()) && (!fState || norm(r.state) === fState) && (!fGender || norm(r.gender) === fGender) && (!fSrc || norm(r.source) === fSrc) && (!fCity || norm(r.city) === fCity) && (!fPin || (r.pincode || "").trim().startsWith(fPin.trim()));
+    return txt.includes(q.toLowerCase()) && (!fState || norm(r.state) === fState) && (!fGender || norm(r.gender) === fGender) && (!fSrc || norm(r.source) === fSrc) && (!fCity || norm(r.city) === fCity) && (!fPin || (r.pincode || "").trim().startsWith(fPin.trim())) && (!fPhone || (r.phone || "").replace(/\D/g, "").includes(fPhone));
   });
   const cityOpts = count(rows.filter((r) => !fState || norm(r.state) === fState).map((r) => norm(r.city))).map((x) => x[0]);
-  const clearAll = () => { setQ(""); setFState(""); setFGender(""); setFSrc(""); setFCity(""); setFPin(""); setPage(1); };
+  const clearAll = () => { setQ(""); setFState(""); setFGender(""); setFSrc(""); setFCity(""); setFPin(""); setFPhone(""); setPage(1); };
   const pages = Math.max(1, Math.ceil(filtered.length / PER));
   const shown = filtered.slice((page - 1) * PER, page * PER);
   const pinMax = Math.max(1, ...s.pins.map((p) => p[1]));
@@ -249,6 +249,7 @@ export default function Home() {
             {sel(fGender, setFGender, "All genders", s.genders.map((x) => x[0]))}
             {sel(fCity, setFCity, "All cities", cityOpts)}
             <input placeholder="📮 Pincode" maxLength={6} value={fPin} onChange={(e) => { setFPin(e.target.value.replace(/\D/g, "")); setPage(1); }} />
+            <input placeholder="📞 Phone number" value={fPhone} onChange={(e) => { setFPhone(e.target.value.replace(/\D/g, "")); setPage(1); }} />
             {sel(fSrc, setFSrc, "All sources", s.sources.map((x) => x[0]))}
             <button className="btn alt" onClick={clearAll}>✖ Clear</button>
           </div>
