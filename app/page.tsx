@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { supabase, Contact } from "@/lib/supabase";
+import Invoices from "@/components/Invoices";
 
 type C = Contact & { created_at?: string };
 const empty: C = { name: "", address: "", gender: "", state: "", city: "", pincode: "", phone: "", source: "", email: "" };
@@ -96,7 +97,7 @@ export default function Home() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [rows, setRows] = useState<C[]>([]);
-  const [view, setView] = useState<"dash" | "contacts" | "import">("dash");
+  const [view, setView] = useState<"dash" | "contacts" | "invoices" | "import">("dash");
   const [form, setForm] = useState<C | null>(null);
   const [q, setQ] = useState(""); const [fState, setFState] = useState(""); const [fGender, setFGender] = useState(""); const [fSrc, setFSrc] = useState(""); const [range, setRange] = useState("all"); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [theme, setTheme] = useState("light");
   const [fCity, setFCity] = useState(""); const [fPin, setFPin] = useState(""); const [fPhone, setFPhone] = useState("");
@@ -197,7 +198,7 @@ export default function Home() {
       </div>
     </div></>);
 
-  const nav = [["dash", "📊", "Dashboard"], ["contacts", "👥", "Contacts"], ["import", "⬆️", "Import / Export"]] as const;
+  const nav = [["dash", "📊", "Dashboard"], ["contacts", "👥", "Contacts"], ["invoices", "🧾", "Invoices"], ["import", "⬆️", "Import / Export"]] as const;
   const kpis = [["Total Contacts", scoped.length, "👥"], ["States", s.states.length, "🗺️"], ["Cities", s.cities.length, "🏙️"], ["Pincodes", s.pins.length, "📮"], ["Platforms", s.sources.length, "📱"]];
   const sel = (v: string, set: (x: string) => void, label: string, opts: string[]) => (
     <select value={v} onChange={(e) => { set(e.target.value); setPage(1); }}><option value="">{label}</option>{opts.map((o) => <option key={o}>{o}</option>)}</select>);
@@ -213,14 +214,14 @@ export default function Home() {
       <main>
         <div className="printHead"><Logo size={48} /><div><h2 style={{ margin: 0 }}>Agrahara CRM – Summary Report</h2><p style={{ margin: 0, fontSize: 13 }}>Period: {rangeLabel} · Total: {scoped.length} contacts · Generated: {new Date().toLocaleString()}</p></div></div>
         <div className="top"><div><h2>{nav.find((n) => n[0] === view)![2]}</h2>
-          <p className="muted" style={{ margin: 0 }}>{view === "dash" ? "Un community oru paarvai la" : view === "contacts" ? `${filtered.length} contacts` : "Data upload & download"}</p></div>
+          <p className="muted" style={{ margin: 0 }}>{view === "dash" ? "Un community oru paarvai la" : view === "contacts" ? `${filtered.length} contacts` : view === "invoices" ? "Customer purchase history" : "Data upload & download"}</p></div>
           <div className="topbtns noprint">
             <button className="btn ghost" onClick={toggleTheme}>{theme === "dark" ? "☀️ Light" : "🌙 Dark"}</button>
             {view === "dash" && <button className="btn ghost" onClick={() => window.print()}>🖨️ Report (PDF)</button>}
-            <button className="btn" onClick={() => setForm({ ...empty })}>+ Add Contact</button></div></div>
+            {view !== "invoices" && <button className="btn" onClick={() => setForm({ ...empty })}>+ Add Contact</button>}</div></div>
         {msg && <p style={{ color: msg.startsWith("✅") ? "green" : "crimson" }}>{msg}</p>}
         {loading && <p className="muted">Loading...</p>}
-        {view !== "import" && <div className="rangebar noprint">📅
+        {(view === "dash" || view === "contacts") && <div className="rangebar noprint">📅
           {[["all", "All time"], ["today", "Today"], ["7", "7 days"], ["30", "30 days"], ["month", "This month"], ["last", "Last month"], ["custom", "Custom"]].map(([k, l]) => (
             <button key={k} className={range === k ? "pill on" : "pill"} onClick={() => { setRange(k); setPage(1); }}>{l}</button>))}
           {range === "custom" && <><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /><span className="muted">to</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></>}
@@ -269,6 +270,7 @@ export default function Home() {
             <button className="btn alt" onClick={template}>Download template</button></div>
           <div className="card"><h4>⬇️ Export</h4><p className="muted">Filter pannirukkura contacts ah download pannu ({filtered.length}).</p><button className="btn alt" onClick={exportCsv}>Export CSV</button></div>
         </div>}
+        {view === "invoices" && <Invoices />}
       </main>
     </div>
 
