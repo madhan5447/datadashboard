@@ -4,7 +4,7 @@ import { supabase, Contact } from "@/lib/supabase";
 
 type C = Contact & { created_at?: string };
 const empty: C = { name: "", phone: "", email: "", city: "", community: "", tags: "", notes: "", consent: false };
-const COLORS = ["#8a4b0f", "#2d6a4f", "#1d3557", "#c1121f", "#e9a23b", "#6a4c93", "#118ab2", "#7a7a7a"];
+const COLORS = ["#7a1f2b", "#d9a441", "#2d6a4f", "#1d6fa5", "#b5452f", "#6a4c93", "#3a9d8f", "#8a7a6b"];
 const PER = 12;
 const tagsOf = (r: C) => (r.tags || "").split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
 const cityOf = (r: C) => (r.city || "").trim().toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase());
@@ -29,7 +29,7 @@ function Bars({ data, color }: { data: [string, number][]; color: string }) {
   const max = Math.max(1, ...data.map((d) => d[1]));
   if (!data.length) return <p className="muted">Data illa</p>;
   return <>{data.slice(0, 7).map(([k, v]) => (
-    <div key={k} className="brow"><span>{k}</span><div className="track"><div style={{ width: `${(v / max) * 100}%`, background: color }} /></div><b>{v}</b></div>
+    <div key={k} className="brow"><span>{k}</span><div className="track"><div style={{ width: `${(v / max) * 100}%`, background: `linear-gradient(90deg,${color},${color}aa)` }} /></div><b>{v}</b></div>
   ))}</>;
 }
 
@@ -122,9 +122,11 @@ export default function Home() {
   const pages = Math.max(1, Math.ceil(filtered.length / PER));
   const shown = filtered.slice((page - 1) * PER, page * PER);
   const mx = Math.max(1, ...s.months.map((m) => m.n));
+  const pts = s.months.map((m, i) => [20 + i * 52, 110 - (m.n / mx) * 85] as const);
+  const line = pts.map((p) => p.join(",")).join(" ");
 
   if (!session) return (<><style>{css}</style>
-    <div className="login"><div className="card" style={{ width: 320, display: "grid", gap: 10 }}>
+    <div className="login"><div className="card lcard">
       <h2 style={{ margin: 0 }}>🪔 Agrahara</h2><p className="muted" style={{ margin: 0 }}>Admin Login</p>
       <input placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
       <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && login()} />
@@ -135,27 +137,29 @@ export default function Home() {
   return (<><style>{css}</style>
     <div className="app">
       <aside>
-        <h3>🪔 Agrahara</h3>
+        <div className="brand"><span>🪔</span><div><h3>Agrahara</h3><small>Community CRM</small></div></div>
         {nav.map(([k, i, l]) => <button key={k} className={view === k ? "nav on" : "nav"} onClick={() => { setView(k); setMsg(""); }}>{i} <span>{l}</span></button>)}
-        <button className="nav out" onClick={() => supabase.auth.signOut()}>🚪 <span>Logout</span></button>
+        <div className="me">{session.user?.email}</div><button className="nav" onClick={() => supabase.auth.signOut()}>🚪 <span>Logout</span></button>
       </aside>
       <main>
-        <div className="top"><h2>{nav.find((n) => n[0] === view)![2]}</h2>
+        <div className="top"><div><h2>{nav.find((n) => n[0] === view)![2]}</h2><p className="muted" style={{ margin: 0 }}>{view === "dash" ? "Un community oru paarvai la" : view === "contacts" ? `${filtered.length} contacts` : "Data upload & download"}</p></div>
           <button className="btn" onClick={() => setForm({ ...empty })}>+ Add Contact</button></div>
         {msg && <p style={{ color: msg.startsWith("✅") ? "green" : "crimson" }}>{msg}</p>}
         {loading && <p className="muted">Loading...</p>}
 
         {view === "dash" && <>
           <div className="kpis">
-            {[["Total Contacts", rows.length, "👥"], ["Cities", s.cities.length, "🏙️"], ["Communities", s.comms.length, "🤝"], ["Consent Given", rows.length ? Math.round((s.consent / rows.length) * 100) + "%" : "0%", "✅"], ["Added This Month", s.thisMonth, "🆕"], ["With Phone", s.withPhone, "📞"]].map(([l, v, i]) => (
-              <div className="card kpi" key={l as string}><span>{i}</span><div><small>{l}</small><h2>{v}</h2></div></div>))}
+            {[["Total Contacts", rows.length, "👥"], ["Cities", s.cities.length, "🏙️"], ["Communities", s.comms.length, "🤝"], ["Consent Given", rows.length ? Math.round((s.consent / rows.length) * 100) + "%" : "0%", "✅"], ["Added This Month", s.thisMonth, "🆕"], ["With Phone", s.withPhone, "📞"]].map(([l, v, i], n) => (
+              <div className="card kpi" key={l as string}><span className={"ico c" + (n % 6)}>{i}</span><div><small>{l}</small><h2>{v}</h2></div></div>))}
           </div>
           <div className="grid">
             <div className="card wide"><h4>Contacts Growth (last 6 months)</h4>
-              <div className="cols">{s.months.map((m) => <div key={m.key}><b>{m.n}</b><div className="col" style={{ height: `${(m.n / mx) * 120 + 4}px` }} /><small>{m.label}</small></div>)}</div></div>
+              <svg viewBox="0 0 300 140" className="svg"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#7a1f2b" stopOpacity=".35" /><stop offset="1" stopColor="#7a1f2b" stopOpacity="0" /></linearGradient></defs>
+                <polygon points={`20,120 ${line} 280,120`} fill="url(#g)" /><polyline points={line} fill="none" stroke="#7a1f2b" strokeWidth="2.5" />
+                {pts.map((p, i) => <g key={i}><circle cx={p[0]} cy={p[1]} r="4.5" fill="#d9a441" stroke="#7a1f2b" strokeWidth="2" /><text x={p[0]} y={p[1] - 10} textAnchor="middle" fontSize="10" fill="currentColor">{s.months[i].n}</text><text x={p[0]} y="136" textAnchor="middle" fontSize="10" fill="#8a7a6b">{s.months[i].label}</text></g>)}</svg></div>
             <div className="card"><h4>Community Split</h4><Donut data={s.comms} /></div>
-            <div className="card"><h4>Top Cities</h4><Bars data={s.cities} color="#8a4b0f" /></div>
-            <div className="card"><h4>Categories (Tags)</h4><Bars data={s.tags} color="#2d6a4f" /></div>
+            <div className="card"><h4>Top Cities</h4><Bars data={s.cities} color="#7a1f2b" /></div>
+            <div className="card"><h4>Categories (Tags)</h4><Bars data={s.tags} color="#d9a441" /></div>
             <div className="card"><h4>Consent Status</h4><Donut data={[["Consent", s.consent], ["No consent", rows.length - s.consent]].filter((d) => (d[1] as number) > 0) as [string, number][]} /></div>
             <div className="card wide"><h4>Recently Added</h4>
               {rows.slice(0, 6).map((r) => <div key={r.id} className="recent"><b>{r.name}</b><span>{r.city || "-"} · {r.community || "-"}</span><small>{r.created_at ? new Date(r.created_at).toLocaleDateString() : ""}</small></div>)}
@@ -170,7 +174,7 @@ export default function Home() {
             <select value={fTag} onChange={(e) => { setFTag(e.target.value); setPage(1); }}><option value="">All tags</option>{s.tags.map(([k]) => <option key={k}>{k}</option>)}</select>
           </div>
           <div style={{ overflowX: "auto" }}><table><thead><tr>{["Name", "Phone", "City", "Community", "Tags", "Consent", "Actions"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-            <tbody>{shown.map((r) => <tr key={r.id}><td><b>{r.name}</b><br /><small className="muted">{r.email}</small></td><td>{r.phone}</td><td>{r.city}</td><td>{r.community}</td>
+            <tbody>{shown.map((r) => <tr key={r.id}><td><div className="who"><i className="av">{r.name.trim().charAt(0).toUpperCase()}</i><div><b>{r.name}</b><br /><small className="muted">{r.email}</small></div></div></td><td>{r.phone}</td><td>{r.city}</td><td>{r.community}</td>
               <td>{tagsOf(r).map((t) => <span key={t} className="chip">{t}</span>)}</td><td>{r.consent ? "✅" : "—"}</td>
               <td className="acts">{r.phone && <a href={`https://wa.me/${r.phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`} target="_blank">💬</a>}
                 <button onClick={() => setForm(r)}>✏️</button><button onClick={() => remove(r.id)}>🗑️</button></td></tr>)}</tbody></table></div>
@@ -197,31 +201,56 @@ export default function Home() {
 }
 
 const css = `
-*{box-sizing:border-box}body{margin:0}
-.app{display:flex;min-height:100vh;background:#f6f1ea;color:#2b2118}
-aside{width:210px;background:#2b1a0b;color:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
-aside h3{margin:0 0 14px 8px}.nav{background:none;border:0;color:#e8d9c4;text-align:left;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:14px}
-.nav.on,.nav:hover{background:#8a4b0f;color:#fff}.out{margin-top:auto}
-main{flex:1;padding:22px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center}.top h2{margin:0}
-.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0001}.card h4{margin:0 0 12px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
-.kpi{display:flex;gap:12px;align-items:center}.kpi span{font-size:26px}.kpi small{color:#777}.kpi h2{margin:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:12px}.wide{grid-column:span 2}
-.brow{display:grid;grid-template-columns:90px 1fr 30px;gap:8px;align-items:center;margin:8px 0;font-size:13px}
-.track{background:#eee;border-radius:6px;height:10px}.track div{height:10px;border-radius:6px}
-.cols{display:flex;gap:14px;align-items:flex-end;height:170px;justify-content:space-around;text-align:center}.col{background:#8a4b0f;border-radius:6px 6px 0 0;width:36px;margin:4px auto}
-.donutwrap{display:flex;gap:18px;align-items:center}.donut{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;flex:none}
-.donut div{width:70px;height:70px;background:#fff;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:18px}
-.leg{font-size:13px;margin:4px 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
-.recent{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #eee;font-size:14px}
-.muted{color:#888;font-size:13px}input,select{padding:9px;border:1px solid #ddd;border-radius:8px;font-size:14px;width:100%}
-.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;margin-bottom:12px}
-table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;background:#f3eadc;padding:10px}td{padding:10px;border-top:1px solid #eee;vertical-align:top}
-.chip{background:#f3eadc;border-radius:10px;padding:2px 8px;margin-right:4px;font-size:12px;display:inline-block}
-.acts button,.acts a{background:none;border:0;cursor:pointer;text-decoration:none;font-size:16px}
-.pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.pager button{padding:6px 10px}
-.btn{background:#8a4b0f;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;font-size:14px;display:inline-block}.btn.alt{background:#1d3557}
-.login{min-height:100vh;display:grid;place-items:center;background:#f6f1ea}
-.modal{position:fixed;inset:0;background:#0006;display:grid;place-items:center;padding:12px;z-index:9}.form{width:380px;max-height:90vh;overflow:auto;display:grid;gap:8px}
-@media(max-width:800px){aside{width:56px}aside span,aside h3{display:none}.wide{grid-column:auto}.filters{grid-template-columns:1fr 1fr}}
+:root{--bg:#faf5ec;--card:#fff;--ink:#2a1a12;--mut:#8a7a6b;--line:#eee3d3;--pri:#7a1f2b;--gold:#d9a441;--soft:#f6ecdc;--side:#2a0f14}
+@media(prefers-color-scheme:dark){:root{--bg:#140c0a;--card:#211512;--ink:#f3e8da;--mut:#a89888;--line:#3a2a24;--soft:#2e1f1a;--pri:#c0475a}}
+*{box-sizing:border-box}body{margin:0;font-family:var(--f-body),system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h2,h3{font-family:var(--f-head),Georgia,serif}
+.app{display:flex;min-height:100vh}
+aside{width:232px;background:linear-gradient(180deg,#3b141b,var(--side));color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 20px;border-bottom:1px solid #ffffff1f;margin-bottom:12px}
+.brand span{font-size:28px}.brand h3{margin:0;font-size:20px;color:var(--gold)}.brand small{color:#e8d9c4aa;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.nav{background:none;border:0;color:#e8d9c4;text-align:left;padding:11px 14px;border-radius:10px;cursor:pointer;font-size:14px;font-family:inherit;transition:.15s}
+.nav:hover{background:#ffffff14}.nav.on{background:linear-gradient(90deg,var(--gold),#e8b957);color:#2a0f14;font-weight:600}
+.me{margin-top:auto;font-size:11px;color:#e8d9c4aa;padding:10px 8px;border-top:1px solid #ffffff1f;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;padding:28px 30px;min-width:0;max-width:1300px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:10px}.top h2{margin:0;font-size:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 2px 12px #5a2a1010}
+.card h4{margin:0 0 14px;font-size:15px;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:14px}
+.kpi{display:flex;gap:14px;align-items:center;transition:.2s}.kpi:hover{transform:translateY(-3px);box-shadow:0 8px 20px #5a2a1020}
+.ico{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:21px;flex:none}
+.c0{background:#7a1f2b22}.c1{background:#d9a44133}.c2{background:#2d6a4f26}.c3{background:#1d6fa526}.c4{background:#6a4c9326}.c5{background:#b5452f26}
+.kpi small{color:var(--mut);font-size:12px}.kpi h2{margin:2px 0 0;font-size:26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.wide{grid-column:span 2}
+.brow{display:grid;grid-template-columns:90px 1fr 30px;gap:10px;align-items:center;margin:10px 0;font-size:13px}.brow b{text-align:right}
+.track{background:var(--soft);border-radius:8px;height:10px}.track div{height:10px;border-radius:8px}
+.svg{width:100%;height:auto;color:var(--ink)}
+.donutwrap{display:flex;gap:20px;align-items:center}.donut{width:124px;height:124px;border-radius:50%;display:grid;place-items:center;flex:none}
+.donut div{width:78px;height:78px;background:var(--card);border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;font-family:var(--f-head),serif}
+.leg{font-size:13px;margin:6px 0}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.recent{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.muted{color:var(--mut);font-size:13px}
+input,select{padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;width:100%;background:var(--card);color:var(--ink);font-family:inherit}
+input:focus,select:focus{outline:2px solid var(--gold);border-color:transparent}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.07em;padding:10px;background:var(--soft)}
+th:first-child{border-radius:10px 0 0 10px}th:last-child{border-radius:0 10px 10px 0}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}tr:hover td{background:var(--soft)}
+.who{display:flex;gap:10px;align-items:center}.av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--pri),#b5452f);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:600;flex:none}
+.chip{background:var(--soft);color:var(--pri);border-radius:20px;padding:3px 10px;margin:0 4px 4px 0;font-size:12px;display:inline-block;font-weight:500}
+.acts{white-space:nowrap}.acts button,.acts a{background:var(--soft);border:0;cursor:pointer;text-decoration:none;font-size:14px;border-radius:8px;padding:6px 8px;margin-right:4px}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:14px}.pager button{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.btn{background:linear-gradient(135deg,var(--pri),#a02f3d);color:#fff;border:0;padding:11px 18px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:500;font-family:inherit;display:inline-block;box-shadow:0 3px 10px #7a1f2b40}
+.btn:hover{filter:brightness(1.1)}.btn.alt{background:linear-gradient(135deg,#1d3557,#2a4a7a);box-shadow:0 3px 10px #1d355740}
+.login{min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top,#5a1c26,#2a0f14)}
+.lcard{width:340px;display:grid;gap:12px;padding:28px}.lcard h2{margin:0;text-align:center;color:var(--pri);font-size:30px}.lcard p{text-align:center;margin:0}
+.modal{position:fixed;inset:0;background:#0008;backdrop-filter:blur(4px);display:grid;place-items:center;padding:12px;z-index:9}
+.form{width:400px;max-height:92vh;overflow:auto;display:grid;gap:10px}.form h3{margin:0 0 4px}
+@media(max-width:800px){
+ .app{flex-direction:column-reverse}
+ aside{width:100%;height:auto;position:fixed;bottom:0;left:0;flex-direction:row;justify-content:space-around;padding:6px;z-index:5;border-top:1px solid #ffffff22}
+ .brand,.me{display:none}.nav{padding:8px 10px;font-size:20px}.nav span{display:none}
+ main{padding:18px 14px 90px}.wide{grid-column:auto}.filters{grid-template-columns:1fr 1fr}.top h2{font-size:22px}
+}
 `;
